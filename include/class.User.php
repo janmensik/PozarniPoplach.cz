@@ -51,7 +51,7 @@ class User extends Modul
     public function __construct(Database &$database, ?Enforcer &$casbin)
     {
         $this->CASBIN = &$casbin;
-        return (parent::__construct($database));
+        parent::__construct($database);
     }
 
     # ...................................................................
