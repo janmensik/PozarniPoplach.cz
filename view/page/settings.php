@@ -75,12 +75,9 @@ if (!empty($_POST['reset']) && $data['id']) {
     }
     header("Connection: close");
     return;
-}
-
-
-# ...................................................................
-#  Other changes
-elseif (!empty($_POST)) {
+} elseif (!empty($_POST)) {
+    # ...................................................................
+    #  Other changes
     $error = false;
 
     # 1. Initialize data (if editing)
