@@ -22,7 +22,6 @@ if (!$User->hasPermission('ads', 'read')) {
 
 # ...................................................................
 # load up
-require_once(__DIR__ . '/../../include/class.Ad.php');
 
 if (!isset($Ad)) {
     $Ad = new \PozarniPoplach\Ad($DB);

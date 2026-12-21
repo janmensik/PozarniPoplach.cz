@@ -9,7 +9,6 @@ use Janmensik\Jmlib\Database;
 # NEEDS + Global
 # *******************************************************************
 
-require_once(__DIR__ . '/../../include/class.Ad.php');
 
 if (!isset($Ad)) {
     $Ad = new \PozarniPoplach\Ad($DB);

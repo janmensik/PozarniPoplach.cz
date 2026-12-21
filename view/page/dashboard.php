@@ -22,10 +22,8 @@ if (!$User->hasPermission('dashboard', 'read')) {
 
 # ...................................................................
 # load up
-require_once(__DIR__ . '/../../include/class.Dispatch.php');
 require_once(__DIR__ . '/../../include/class.ImportLog.php');
 require_once(__DIR__ . '/../../include/class.EventType.php');
-require_once(__DIR__ . '/../../include/class.Ad.php');
 
 if (!isset($Dispatch)) {
     $Dispatch = new \PozarniPoplach\Dispatch($DB);

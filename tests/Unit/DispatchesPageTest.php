@@ -5,7 +5,6 @@ use Janmensik\Jmlib\Database;
 use PozarniPoplach\Dispatch;
 use PozarniPoplach\User;
 
-require_once __DIR__ . '/../../include/class.Dispatch.php';
 
 uses(\Tests\TestCase::class);
 
