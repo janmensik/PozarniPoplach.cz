@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CSRF protection for device activation form
 - DeviceMonitoring: device session tracking (activated_by_user_id column added to alarm_device_authorized table)
 - Security: revocable "remember me" tokens (user_login_token table added, replaces sha1 permanent_login cookie)
-- Email notification in case Device is out of sync with Alarm (device session tracking) 
+- Email notification in case Device is out of sync with Alarm (device session tracking)
 
 ### Changed
 - Shared libs update (moved into separate library)

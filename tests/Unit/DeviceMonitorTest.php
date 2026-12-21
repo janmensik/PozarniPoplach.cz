@@ -104,3 +104,25 @@ test('formatDuration', function () {
     expect(DeviceMonitor::formatDuration(3 * 1440))->toBe('3 dny');
     expect(DeviceMonitor::formatDuration(9 * 1440))->toBe('9 dní');
 });
+
+test('uses the Brevo template when configured, built-in email when it fails', function (int $status, int $calls) {
+    $now = time();
+    stubRows($this, [
+        ['id' => 8, 'unit_id' => 2, 'device_name' => 'TV', 'last_seen_ts' => $now - 1800, 'offline_alert_sent_at' => null, 'unit_fullname' => 'JSDH B', 'offline_minutes' => 30],
+    ], [], [['email' => 'a@example.com']]);
+    $sent = [];
+    $mailer = new Mailer('key', 'robot@example.com', 'Robot', function ($url, $headers, $body) use (&$sent, $status) {
+        $sent[] = $payload = json_decode($body, true);
+        return ['status' => isset($payload['templateId']) ? $status : 201, 'body' => '{}'];
+    });
+
+    $stats = (new DeviceMonitor($this->db, $mailer, 15, null, 'https://admin.test/', ['offline' => 4]))->run($now);
+
+    expect($stats)->toMatchArray(['alerted' => 1, 'errors' => 0]);
+    expect($sent)->toHaveCount($calls);
+    expect($sent[0]['templateId'])->toBe(4);
+    expect($sent[0]['params'])->toMatchArray([
+        'DEVICE_NAME' => 'TV', 'UNIT_NAME' => 'JSDH B', 'OFFLINE_FOR' => '30 min', 'DETAIL_URL' => 'https://admin.test/devices/8',
+    ]);
+    expect(end($sent))->toHaveKey($calls === 1 ? 'templateId' : 'htmlContent');
+})->with(['template ok' => [201, 1], 'template missing' => [404, 2]]);

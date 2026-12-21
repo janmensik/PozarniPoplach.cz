@@ -56,6 +56,35 @@ class Mailer
      */
     public function send(array $to, string $subject, string $html, ?string $text = null): bool
     {
+        $content = ['subject' => $subject, 'htmlContent' => $html];
+        if ($text !== null) {
+            $content['textContent'] = $text;
+        }
+
+        return $this->dispatch($to, $content);
+    }
+
+    # ...................................................................
+    /**
+     * Send a template designed in Brevo. Subject and body come from the
+     * template, which reads the values as {{ params.NAME }}.
+     *
+     * @param array<int, array{email: string, name?: string}> $to
+     * @param array<string, scalar> $params
+     */
+    public function sendTemplate(array $to, int $templateId, array $params = []): bool
+    {
+        $content = ['templateId' => $templateId];
+        if ($params) {
+            $content['params'] = $params;
+        }
+
+        return $this->dispatch($to, $content);
+    }
+
+    # ...................................................................
+    protected function dispatch(array $to, array $content): bool
+    {
         $this->lastError = null;
 
         if (!$this->isConfigured()) {
@@ -78,12 +107,7 @@ class Mailer
         $payload = [
             'sender' => ['email' => $this->senderEmail, 'name' => $this->senderName],
             'to' => $recipients,
-            'subject' => $subject,
-            'htmlContent' => $html,
-        ];
-        if ($text !== null) {
-            $payload['textContent'] = $text;
-        }
+        ] + $content;
 
         $response = $this->post(self::API_URL, [
             'accept: application/json',

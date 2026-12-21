@@ -53,3 +53,16 @@ test('send fails without a valid recipient', function () {
     expect($mailer->send([['email' => 'bad']], 'S', 'H'))->toBeFalse();
     expect($mailer->lastError)->toBe('No valid recipient.');
 });
+
+test('sendTemplate posts templateId and params without subject or content', function () {
+    $payload = null;
+    $mailer = new Mailer('key', 'robot@example.com', 'Robot', function ($url, $headers, $body) use (&$payload) {
+        $payload = json_decode($body, true);
+        return ['status' => 201, 'body' => '{}'];
+    });
+
+    expect($mailer->sendTemplate([['email' => 'a@example.com']], 4, ['DEVICE_NAME' => 'Garáž']))->toBeTrue();
+    expect($payload['templateId'])->toBe(4);
+    expect($payload['params'])->toBe(['DEVICE_NAME' => 'Garáž']);
+    expect($payload)->not->toHaveKeys(['subject', 'htmlContent']);
+});

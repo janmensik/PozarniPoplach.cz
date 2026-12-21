@@ -26,7 +26,9 @@ class DeviceMonitor
         protected ?Mailer $Mailer = null,
         protected int $offlineMinutes = self::DEFAULT_OFFLINE_MINUTES,
         protected ?string $fallbackEmail = null,
-        protected ?string $adminUrl = null
+        protected ?string $adminUrl = null,
+        /** @var array{offline?: int, online?: int} Brevo template IDs; 0/missing = built-in email */
+        protected array $templates = []
     ) {
         $this->offlineMinutes = max(6, $this->offlineMinutes);
     }
@@ -162,13 +164,37 @@ class DeviceMonitor
 
         [$subject, $html, $text] = $this->buildMessage($device, $type, $now);
 
-        if (!$this->Mailer->send($recipients, $subject, $html, $text)) {
+        $template_id = (int) ($this->templates[$type] ?? 0);
+        $sent = $template_id > 0
+            && $this->Mailer->sendTemplate($recipients, $template_id, self::templateParams($device, $now, $this->adminUrl));
+        if ($template_id > 0 && !$sent) {
+            # a broken template must not silence the alert
+            $this->log[] = 'Template ' . $template_id . ' failed for ' . $label . ', using built-in email: ' . $this->Mailer->lastError;
+        }
+
+        if (!$sent && !$this->Mailer->send($recipients, $subject, $html, $text)) {
             $this->log[] = 'Email failed for ' . $label . ': ' . $this->Mailer->lastError;
             return false;
         }
 
         $this->log[] = ucfirst($type) . ' email sent for ' . $label . ' to ' . implode(', ', array_column($recipients, 'email'));
         return true;
+    }
+
+    # ...................................................................
+    /** Values available in Brevo templates as {{ params.NAME }}. */
+    public static function templateParams(array $device, int $now, ?string $adminUrl = null): array
+    {
+        $name = trim((string) ($device['device_name'] ?? ''));
+        $last_seen = (int) ($device['last_seen_ts'] ?? 0);
+
+        return [
+            'DEVICE_NAME' => $name !== '' ? $name : 'Kiosk #' . (int) $device['id'],
+            'UNIT_NAME' => (string) ($device['unit_fullname'] ?? ''),
+            'LAST_SEEN' => $last_seen ? date('j. n. Y H:i', $last_seen) : '?',
+            'OFFLINE_FOR' => $last_seen ? self::formatDuration(max(0, intdiv($now - $last_seen, 60))) : '?',
+            'DETAIL_URL' => $adminUrl ? rtrim($adminUrl, '/') . '/devices/' . (int) $device['id'] : '',
+        ];
     }
 
     # ...................................................................
