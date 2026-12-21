@@ -154,44 +154,108 @@ class User extends Modul
     }
 
     # ...................................................................
-    public function verifyPermanent(?string $hash = null): int|bool|null
+    # PERMANENT LOGIN ("remember me")
+    # Cookie value is "<selector>:<validator>". Only sha256(validator) is
+    # stored and each login gets its own row, so a token can expire, be
+    # revoked on logout, or be dropped on all devices when the password changes.
+    public const LOGIN_TOKEN_COOKIE = 'permanent_login';
+    public const LOGIN_TOKEN_DAYS = 30;
+
+    # ...................................................................
+    public function createLoginToken(?int $user_id = null, int $days = self::LOGIN_TOKEN_DAYS): string|false
     {
-        $user = $this->getComplete(array('SHA1(CONCAT(' . $this->sql_table . '.id, ' . $this->sql_table . '.email, ' . $this->sql_table . '.password)) = "' . mysqli_real_escape_string($this->DB->db, $hash) . '"', $this->sql_table . '.status NOT IN("deleted","disabled")'), null, 1);
-
-        if (is_array($user)) {
-            $this->user = reset($user);
-            $this->processUser();
-        } else {
-            return (null);
+        if (!$user_id) {
+            return false;
         }
 
-        # overeni, pak predelat
-        if ($this->user['status'] != 'deleted') {
-            # aktualizace posledniho prihlaseni
-            $this->updateLastLogin();
+        $selector = bin2hex(random_bytes(12));  // 24 hex chars, lookup key
+        $validator = bin2hex(random_bytes(32)); // 64 hex chars, secret
 
-            return ($this->user['id']);
-        } else {
-            unset($this->user);
-            return (false);
+        # housekeeping - drop expired tokens
+        $this->DB->query('DELETE FROM user_login_token WHERE expires_at < NOW();');
+
+        $result = $this->DB->query('INSERT INTO user_login_token (user_id, selector, token_hash, created_at, expires_at) VALUES ('
+            . (int) $user_id . ', "' . $selector . '", "' . hash('sha256', $validator) . '", NOW(), DATE_ADD(NOW(), INTERVAL ' . max(1, $days) . ' DAY));');
+
+        if (!$result) {
+            return false;
         }
+
+        return $selector . ':' . $validator;
     }
 
     # ...................................................................
-    public function getPermanentHash(?int $user_id = null): string|bool|null
+    /** @return array{0: string, 1: string}|null [selector, validator] */
+    protected function parseLoginToken(mixed $cookie): ?array
+    {
+        if (!is_string($cookie) || !preg_match('/^([a-f0-9]{24}):([a-f0-9]{64})$/', $cookie, $match)) {
+            return null;
+        }
+
+        return [$match[1], $match[2]];
+    }
+
+    # ...................................................................
+    public function verifyLoginToken(mixed $cookie = null): int|bool|null
+    {
+        $parts = $this->parseLoginToken($cookie);
+        if (!$parts) {
+            return null;
+        }
+        [$selector, $validator] = $parts;
+
+        $token = $this->DB->getRow($this->DB->query('SELECT id, user_id, token_hash FROM user_login_token WHERE selector = "' . $selector . '" AND expires_at > NOW() LIMIT 1;'));
+        if (!is_array($token) || !hash_equals((string) $token['token_hash'], hash('sha256', $validator))) {
+            return null;
+        }
+
+        $user = $this->getComplete(array($this->sql_table . '.id = "' . (int) $token['user_id'] . '"', $this->sql_table . '.status NOT IN("deleted","disabled")'), null, 1);
+        if (!is_array($user)) {
+            return null;
+        }
+
+        $this->user = reset($user);
+        $this->processUser();
+
+        $this->DB->query('UPDATE user_login_token SET last_used_at = NOW() WHERE id = ' . (int) $token['id'] . ';');
+        $this->updateLastLogin();
+
+        return $this->user['id'];
+    }
+
+    # ...................................................................
+    public function revokeLoginToken(mixed $cookie = null): bool
+    {
+        $parts = $this->parseLoginToken($cookie);
+        if (!$parts) {
+            return false;
+        }
+
+        return (bool) $this->DB->query('DELETE FROM user_login_token WHERE selector = "' . $parts[0] . '";');
+    }
+
+    # ...................................................................
+    public function revokeAllLoginTokens(?int $user_id = null): bool
     {
         if (!$user_id) {
-            return (false);
+            return false;
         }
 
-        $user = null;
-        $user = $this->getId($user_id);
+        return (bool) $this->DB->query('DELETE FROM user_login_token WHERE user_id = ' . (int) $user_id . ';');
+    }
 
-        if (is_array($user)) {
-            return (sha1($user['id'] . $user['email'] . $user['password']));
-        } else {
-            return (null);
-        }
+    # ...................................................................
+    /** Set (value) or clear (null) the permanent login cookie with safe flags. */
+    public static function setLoginTokenCookie(?string $value, bool $secure): void
+    {
+        $expires = $value ? time() + 60 * 60 * 24 * self::LOGIN_TOKEN_DAYS : time() - 3600;
+        setcookie(self::LOGIN_TOKEN_COOKIE, (string) $value, [
+            'expires' => $expires,
+            'path' => '/',
+            'secure' => $secure,
+            'httponly' => true,
+            'samesite' => 'Lax',
+        ]);
     }
 
     # ...................................................................

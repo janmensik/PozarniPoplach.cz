@@ -47,13 +47,17 @@ if (empty($_POST['email']) || empty($_POST['password'])) {
         return;
     }
 
-    # set permanent login (30 days)
-    if (!empty($_POST['permanent']) && $_POST['permanent']) {
-        setcookie("permanent_login", $User->getPermanentHash($User->getUser('id')), time() + 60 * 60 * 24 * 30, '/');
+    # set permanent login (30 days, revocable token)
+    if (!empty($_POST['permanent'])) {
+        $login_token = $User->createLoginToken((int) $User->getUser('id'));
+        if ($login_token) {
+            \PozarniPoplach\User::setLoginTokenCookie($login_token, (bool) $APPD->getData('IS_HTTPS'));
+        }
     }
 
     # verified
     session_regenerate_id(true); // Prevent session fixation
+    \PozarniPoplach\Csrf::rotate();
     $APPD->setData('USER', $User->load($user_id));
     $_SESSION['user_id'] = $user_id;
 
