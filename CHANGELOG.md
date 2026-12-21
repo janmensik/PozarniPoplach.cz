@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.27.0] - 2026-12-21
+
+### Added
+- CSRF protection for device activation form
+- DeviceMonitoring: device session tracking (activated_by_user_id column added to alarm_device_authorized table)
+- Security: revocable "remember me" tokens (user_login_token table added, replaces sha1 permanent_login cookie)
+- Email notification in case Device is out of sync with Alarm (device session tracking) 
+
+### Changed
+- Shared libs update (moved into separate library)
+- Libs update
+
 ## [0.26.0] - 2026-12-19
 
 ### Changed

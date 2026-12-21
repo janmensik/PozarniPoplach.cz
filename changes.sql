@@ -14,10 +14,11 @@ ALTER TABLE `user` MODIFY `password` VARCHAR(255) NOT NULL;
 -- Tracks which admin user activated each device session.
 -- ALTER TABLE `alarm_device_session` ADD `activated_by_user_id` INT(10) UNSIGNED NULL DEFAULT NULL AFTER `device_name`;
 
-ALTER TABLE `alarm_device_authorized`
+-- ALTER TABLE `alarm_device_authorized`
     ADD `activated_by_user_id` INT(10) UNSIGNED NULL DEFAULT NULL
         AFTER `device_name`;
 
+/* 0.27.0 — device session tracking */
 /* security — revocable "remember me" tokens (replaces sha1 permanent_login cookie) */
 -- Existing permanent_login cookies stop working; affected users log in once more.
 CREATE TABLE IF NOT EXISTS `user_login_token` (
