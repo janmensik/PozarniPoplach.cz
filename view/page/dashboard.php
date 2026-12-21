@@ -26,6 +26,7 @@ require_once(__DIR__ . '/../../include/class.Dispatch.php');
 require_once(__DIR__ . '/../../include/class.ImportLog.php');
 require_once(__DIR__ . '/../../include/class.EventType.php');
 require_once(__DIR__ . '/../../include/class.Ad.php');
+require_once(__DIR__ . '/../../include/class.DeviceMonitor.php');
 
 if (!isset($Dispatch)) {
     $Dispatch = new \PozarniPoplach\Dispatch($DB);
@@ -76,6 +77,12 @@ if ($ad_totals['total_views'] > 0) {
 
 $ad_campaigns = $Ad->getActiveReport();
 
+# 5. Kiosks that stopped checking in
+if (!isset($DeviceMonitor)) {
+    $DeviceMonitor = new \PozarniPoplach\DeviceMonitor($DB, null, (int) ($_ENV['DEVICE_OFFLINE_MINUTES'] ?? \PozarniPoplach\DeviceMonitor::DEFAULT_OFFLINE_MINUTES) ?: \PozarniPoplach\DeviceMonitor::DEFAULT_OFFLINE_MINUTES);
+}
+$offline_devices = $DeviceMonitor->getOfflineDevices();
+
 # *******************************************************************
 # OUTPUT
 # *******************************************************************
@@ -87,3 +94,5 @@ $Smarty->assign('missing_event_icons', $missing_event_icons);
 $Smarty->assign('dispatches_bad_events', $dispatches_bad_events);
 $Smarty->assign('ad_totals', $ad_totals);
 $Smarty->assign('ad_campaigns', $ad_campaigns);
+$Smarty->assign('offline_devices', $offline_devices);
+$Smarty->assign('offline_max_alert_days', \PozarniPoplach\DeviceMonitor::MAX_ALERT_AGE_DAYS);

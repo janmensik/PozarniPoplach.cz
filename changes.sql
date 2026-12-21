@@ -35,3 +35,9 @@ CREATE TABLE IF NOT EXISTS `user_login_token` (
     KEY `user_id` (`user_id`),
     KEY `expires_at` (`expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+/* kiosk offline monitor (cron.device-monitor.php) */
+-- Remembers that an "offline" email was sent for the current outage.
+ALTER TABLE `alarm_device_authorized`
+    ADD `offline_alert_sent_at` DATETIME NULL DEFAULT NULL AFTER `last_seen`,
+    ADD KEY `last_seen` (`last_seen`);
