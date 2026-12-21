@@ -118,7 +118,6 @@ if ($_POST && isset($errors)) {
 $Smarty->assign('data', $data);
 
 # Units for select
-require_once(__DIR__ . '/../../include/class.Unit.php');
 if (!isset($Unit)) {
     $Unit = new \PozarniPoplach\Unit($DB);
 }

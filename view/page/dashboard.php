@@ -22,10 +22,8 @@ if (!$User->hasPermission('dashboard', 'read')) {
 
 # ...................................................................
 # load up
-require_once(__DIR__ . '/../../include/class.Dispatch.php');
 require_once(__DIR__ . '/../../include/class.ImportLog.php');
 require_once(__DIR__ . '/../../include/class.EventType.php');
-require_once(__DIR__ . '/../../include/class.Ad.php');
 require_once(__DIR__ . '/../../include/class.DeviceMonitor.php');
 
 if (!isset($Dispatch)) {

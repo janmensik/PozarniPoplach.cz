@@ -22,7 +22,6 @@ if (!$User->hasPermission('dispatches', 'read')) {
 
 # ...................................................................
 # load up
-require_once(__DIR__ . '/../../include/class.Dispatch.php');
 
 if (!isset($Dispatch)) {
     $Dispatch = new \PozarniPoplach\Dispatch($DB);
