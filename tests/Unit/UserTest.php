@@ -146,53 +146,77 @@ test('User hasPermission returns false if no user is loaded', function () {
 });
 
 // ----------------------------------------------------------------
-// getPermanentHash
+// Permanent login tokens
 // ----------------------------------------------------------------
 
-test('getPermanentHash returns false when user_id is null', function () {
-    expect($this->user->getPermanentHash(null))->toBeFalse();
-    expect($this->user->getPermanentHash(0))->toBeFalse();
+test('createLoginToken returns false without user id', function () {
+    expect($this->user->createLoginToken(null))->toBeFalse();
+    expect($this->user->createLoginToken(0))->toBeFalse();
 });
 
-test('getPermanentHash returns null when user not found in DB', function () {
+test('createLoginToken stores only a sha256 hash and returns selector:validator', function () {
+    $queries = [];
+    $this->db->method('query')->willReturnCallback(function ($sql) use (&$queries) {
+        $queries[] = $sql;
+        return true;
+    });
+
+    $token = $this->user->createLoginToken(7);
+
+    expect($token)->toMatch('/^[a-f0-9]{24}:[a-f0-9]{64}$/');
+    [$selector, $validator] = explode(':', $token);
+
+    $insert = implode("\n", array_filter($queries, fn ($q) => str_contains($q, 'INSERT INTO user_login_token')));
+    expect($insert)->toContain('"' . $selector . '"');
+    expect($insert)->toContain(hash('sha256', $validator));
+    expect($insert)->not->toContain($validator);
+    expect($insert)->toContain('(7, ');
+});
+
+test('verifyLoginToken rejects malformed and legacy sha1 cookies without querying', function () {
+    $this->db->expects($this->never())->method('query');
+
+    expect($this->user->verifyLoginToken(null))->toBeNull();
+    expect($this->user->verifyLoginToken(sha1('legacy')))->toBeNull();
+    expect($this->user->verifyLoginToken(['array']))->toBeNull();
+    expect($this->user->verifyLoginToken('zz' . str_repeat('a', 22) . ':' . str_repeat('b', 64)))->toBeNull();
+});
+
+test('verifyLoginToken rejects a wrong validator', function () {
     $this->db->method('query')->willReturn(true);
-    $this->db->method('getResult')->willReturn(0);
+    $this->db->method('getRow')->willReturn([
+        'id' => 1,
+        'user_id' => 5,
+        'token_hash' => hash('sha256', str_repeat('c', 64)),
+    ]);
+
+    expect($this->user->verifyLoginToken(str_repeat('a', 24) . ':' . str_repeat('b', 64)))->toBeNull();
+});
+
+test('verifyLoginToken returns null when token is unknown or expired', function () {
+    $this->db->method('query')->willReturn(true);
     $this->db->method('getRow')->willReturn(false);
 
-    $result = $this->user->getPermanentHash(999);
-    expect($result)->toBeNull();
+    expect($this->user->verifyLoginToken(str_repeat('a', 24) . ':' . str_repeat('b', 64)))->toBeNull();
 });
 
-test('getPermanentHash returns sha1 hash of id+email+password', function () {
-    $this->db->expects($this->once())->method('query')->willReturn(true);
-    // getId() uses getRow() directly (no getResult), return row then false to end iteration
-    $this->db->expects($this->exactly(2))->method('getRow')->willReturnOnConsecutiveCalls(
-        [
-            'id'          => 5,
-            'email'       => 'test@test.cz',
-            'password'    => 'hashedpw',
-            'name'        => 'Test',
-            'status'      => 'admin',
-            'page_schema' => null,
-        ],
-        false // terminates the while loop
-    );
+test('revokeLoginToken deletes by selector', function () {
+    $this->db->expects($this->once())
+        ->method('query')
+        ->with($this->stringContains('DELETE FROM user_login_token WHERE selector = "' . str_repeat('a', 24) . '"'))
+        ->willReturn(true);
 
-    $result = $this->user->getPermanentHash(5);
-    expect($result)->toBe(sha1('5test@test.czhashedpw'));
+    expect($this->user->revokeLoginToken(str_repeat('a', 24) . ':' . str_repeat('b', 64)))->toBeTrue();
 });
 
-// ----------------------------------------------------------------
-// verifyPermanent
-// ----------------------------------------------------------------
+test('revokeAllLoginTokens deletes every token of the user', function () {
+    $this->db->expects($this->once())
+        ->method('query')
+        ->with($this->stringContains('DELETE FROM user_login_token WHERE user_id = 9'))
+        ->willReturn(true);
 
-test('verifyPermanent returns null when user not found', function () {
-    $this->db->method('query')->willReturn(true);
-    $this->db->method('getResult')->willReturn(0);
-    $this->db->method('getRow')->willReturn(false);
-
-    $result = $this->user->verifyPermanent('badhash');
-    expect($result)->toBeNull();
+    expect($this->user->revokeAllLoginTokens(9))->toBeTrue();
+    expect($this->user->revokeAllLoginTokens(null))->toBeFalse();
 });
 
 // ----------------------------------------------------------------

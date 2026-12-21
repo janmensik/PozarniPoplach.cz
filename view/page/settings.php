@@ -148,6 +148,11 @@ if (!empty($_POST['reset']) && $data['id']) {
         $user_id = $User->setter(intval($id) ? $id : null);
 
         if ($user_id) {
+            # password changed - sign out "remember me" logins on all devices
+            if (!empty($User->data['password']) && $id != 'new') {
+                $User->revokeAllLoginTokens((int) $user_id);
+            }
+
             $APPD->MESSAGES['saved']['user'] =  $User->data['email'];
             $APPD->MESSAGES['saved']['id'] = $user_id;
             if ($generated_password) {

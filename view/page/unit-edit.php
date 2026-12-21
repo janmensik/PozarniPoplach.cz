@@ -9,7 +9,6 @@ use Janmensik\Jmlib\Database;
 # NEEDS + Global
 # *******************************************************************
 
-require_once(__DIR__ . '/../../include/class.Unit.php');
 
 if (!isset($Unit)) {
     $Unit = new \PozarniPoplach\Unit($DB);
@@ -55,7 +54,6 @@ if (!$data && (!empty($id) && $id != 'new')) {
 # ...................................................................
 #  Create fake Dispatch Alarm (for testing)
 if (!empty($_POST['create_test']) && isset($data['id']) && $User->hasPermission('dispatches', 'create')) {
-    require_once(__DIR__ . '/../../include/class.Dispatch.php');
     if (!isset($Dispatch)) {
         $Dispatch = new \PozarniPoplach\Dispatch($DB);
     }

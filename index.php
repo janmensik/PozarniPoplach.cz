@@ -13,6 +13,7 @@ require_once(__DIR__ . '/lib/functions/function.pagination.php'); # pagination
 use Janmensik\Jmlib\Database;
 require_once(__DIR__ . '/include/class.Version.php');
 require_once(__DIR__ . '/include/class.User.php');
+require_once(__DIR__ . '/include/class.Csrf.php');
 
 // Alias AppData to global namespace for backward compatibility
 class_alias(\Janmensik\Jmlib\AppData::class, 'AppData');
@@ -38,7 +39,19 @@ $APPD->setData('APP_VERSION', $Version->getCurrentVersion());
 # Session and redirect handling
 # *******************************************************************
 
+$is_https = str_starts_with(strtolower((string) ($_ENV['ABSOLUTE_URL'] ?? '')), 'https://');
+$APPD->setData('IS_HTTPS', $is_https);
+
 session_name('pozarnipoplach');
+session_set_cookie_params([
+    'lifetime' => 0,
+    'path' => '/',
+    'secure' => $is_https,
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
+ini_set('session.use_strict_mode', '1');
+ini_set('session.use_only_cookies', '1');
 session_start();
 
 $APPD->loadMessages();
@@ -81,14 +94,17 @@ if (isset($_SESSION['user_id'])) {
     $User->load($_SESSION['user_id']);
 } else {
     # check for permanent login cookie
-    if (isset($_COOKIE['permanent_login'])) {
-        $user_id = $User->verifyPermanent($_COOKIE['permanent_login']);
+    if (isset($_COOKIE[\PozarniPoplach\User::LOGIN_TOKEN_COOKIE])) {
+        $user_id = $User->verifyLoginToken($_COOKIE[\PozarniPoplach\User::LOGIN_TOKEN_COOKIE]);
         if ($user_id) {
-            // $APPD->setData('USER', $User->load($user_id));
+            session_regenerate_id(true);
             $APPD->setData('USER', $User->getUser());
             $_SESSION['user_id'] = $user_id;
 
             $APPD->MESSAGES['saved']['login'] = 'logged';
+        } else {
+            # invalid, expired, revoked or legacy (sha1) cookie - drop it
+            \PozarniPoplach\User::setLoginTokenCookie(null, $is_https);
         }
     }
 }
@@ -119,6 +135,25 @@ if ($User->getUser()) {
 # *******************************************************************
 
 require_once(__DIR__ . "/include/routes.php");
+
+# CSRF - every POST must carry the session token (added to forms by the Smarty output filter)
+$Smarty->registerFilter('output', [\PozarniPoplach\Csrf::class, 'injectIntoForms']);
+
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST' && !\PozarniPoplach\Csrf::verify($_POST[\PozarniPoplach\Csrf::FIELD] ?? null)) {
+    $request_path = '/' . ltrim((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH), '/');
+
+    if (str_ends_with($request_path, '/login')) {
+        $APPD->MESSAGES['error']['login'] = 'Platnost formuláře vypršela. Přihlaste se prosím znovu.';
+    } else {
+        $APPD->MESSAGES['error']['csrf'] = 'wrong';
+    }
+    $APPD->hibernateMessages();
+
+    http_response_code(303);
+    header('Location: ' . $request_path);
+    header("Connection: close");
+    exit();
+}
 
 # Run router on routes
 $router->run();

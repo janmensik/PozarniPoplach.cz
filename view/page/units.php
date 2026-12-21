@@ -24,7 +24,6 @@ if (!$User->hasPermission('units', 'read')) {
 
 # ...................................................................
 # load up
-require_once(__DIR__ . '/../../include/class.Unit.php');
 
 if (!isset($Unit)) {
     $Unit = new \PozarniPoplach\Unit($DB);

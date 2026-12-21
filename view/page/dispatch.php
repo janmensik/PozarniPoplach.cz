@@ -9,7 +9,6 @@ use Janmensik\Jmlib\Database;
 # NEEDS + Global
 # *******************************************************************
 
-require_once(__DIR__ . '/../../include/class.Dispatch.php');
 
 if (!isset($Dispatch)) {
     $Dispatch = new \PozarniPoplach\Dispatch($DB);
