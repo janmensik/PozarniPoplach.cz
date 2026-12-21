@@ -19,3 +19,19 @@ ALTER TABLE `alarm_device_session`
 ALTER TABLE `alarm_device_authorized`
     ADD `activated_by_user_id` INT(10) UNSIGNED NULL DEFAULT NULL
         AFTER `device_name`;
+
+/* security — revocable "remember me" tokens (replaces sha1 permanent_login cookie) */
+-- Existing permanent_login cookies stop working; affected users log in once more.
+CREATE TABLE IF NOT EXISTS `user_login_token` (
+    `id` INT(10) UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id` INT(10) UNSIGNED NOT NULL,
+    `selector` CHAR(24) NOT NULL,
+    `token_hash` CHAR(64) NOT NULL,
+    `created_at` DATETIME NOT NULL,
+    `expires_at` DATETIME NOT NULL,
+    `last_used_at` DATETIME NULL DEFAULT NULL,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `selector` (`selector`),
+    KEY `user_id` (`user_id`),
+    KEY `expires_at` (`expires_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
