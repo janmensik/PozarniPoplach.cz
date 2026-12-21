@@ -13,7 +13,8 @@ dashboard.html
 
 # custom configurations
 /.gemini/
-/.github/
+/.github/chatmodes/
+/.github/copilot-instructions.md
 /.vscode/
 /.setting/
 GEMINI.md
