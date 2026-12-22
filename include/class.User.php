@@ -117,7 +117,7 @@ class User extends Modul
     }
 
     # ...................................................................
-    public function verify(?string $user = null, ?string $password = null): array|bool|null
+    public function verify(?string $user = null, ?string $password = null): int|false|null
     {
         $user = $this->getComplete(array($this->sql_table . '.email = "' . mysqli_real_escape_string($this->DB->db, $user) . '"', $this->sql_table . '.status NOT IN( "deleted","disabled")'), null, 1);
 
@@ -269,7 +269,8 @@ class User extends Modul
             $ipToUse = '127.0.0.1'; // Fallback for safety
         }
 
-        $this->DB->query('INSERT INTO user_login (user_id, date, ip) VALUES (' . ((int) $id ? (int) $id : $this->user['id']) . ', NOW(), INET_ATON("' . $ipToUse . '"));');
+        # IGNORE: two logins of one user in the same second share the primary key
+        $this->DB->query('INSERT IGNORE INTO user_login (user_id, date, ip) VALUES (' . ((int) $id ? (int) $id : $this->user['id']) . ', NOW(), INET_ATON("' . $ipToUse . '"));');
 
         return (true);
     }

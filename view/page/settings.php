@@ -42,8 +42,14 @@ if (!isset($User)) {
 # Initialize ID safely
 $id = $id ?? null;
 
-# data load
-$data = (empty($id) || $id == 'new') ? $User->getUser() : $User->getId($id);
+# data load (own account, another user, or an empty form for a new user)
+if (empty($id)) {
+    $data = $User->getUser();
+} elseif ($id == 'new') {
+    $data = [];
+} else {
+    $data = $User->getId($id);
+}
 if (empty($id)) {
     $id = $data['id'];
 }
@@ -63,7 +69,7 @@ if (!$data && $id != "new") {
 
 # ...................................................................
 #  Reset Pageschema
-if (!empty($_POST['reset']) && $data['id']) {
+if (!empty($_POST['reset']) && !empty($data['id'])) {
     $User->clearPageSchema($data['id']);
 
     $APPD->hibernateMessages();
@@ -97,7 +103,7 @@ if (!empty($_POST['reset']) && $data['id']) {
     }
 
     # ID integrity check (from original view logic)
-    if (!empty($_POST['id']) && intval($_POST['id']) && $_POST['id'] != $data['id']) {
+    if (!empty($_POST['id']) && intval($_POST['id']) && $_POST['id'] != ($data['id'] ?? null)) {
         $APPD->MESSAGES['error']['settings'] = 'wrong';
         $error = true;
     }

@@ -247,3 +247,15 @@ test('reset clears the saved list filters without saving the form', function () 
 
     expect($this->appd->MESSAGES)->toBe([]);
 });
+
+test('the new-user form starts empty instead of showing the admin\'s own account', function () {
+    $this->user->expects($this->never())->method('getId');
+    $assigned = [];
+    $this->smarty->method('assign')->willReturnCallback(function ($key, $value = null) use (&$assigned) {
+        $assigned[$key] = $value;
+    });
+
+    runSettings($this, 'new');
+
+    expect($assigned['data'])->toBe([]);
+});

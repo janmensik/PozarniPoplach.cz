@@ -81,7 +81,7 @@ test('login.php stores user_id in session on successful login', function () {
 
     // verify() declared return type is array|bool|null — use true (truthy)
     // login.php does: $user_id = $User->verify(...); if (!$user_id) {...} else { ... $_SESSION['user_id'] = $user_id; }
-    $this->user->method('verify')->willReturn(true);
+    $this->user->method('verify')->willReturn(1);
     $this->user->method('load')->willReturn(['id' => 1, 'email' => 'test@example.com']);
 
     $User = $this->user;
@@ -93,7 +93,7 @@ test('login.php stores user_id in session on successful login', function () {
     ob_end_clean();
 
     // session should have been set (true is truthy)
-    expect(isset($_SESSION['user_id']))->toBeTrue();
+    expect($_SESSION['user_id'])->toBe(1); // the real id, not true
 });
 
 test('login.php consumes and unsets login_redirect on successful login', function () {
@@ -104,7 +104,7 @@ test('login.php consumes and unsets login_redirect on successful login', functio
     $_POST = ['email' => 'test@example.com', 'password' => 'correctpassword'];
     $_SESSION['login_redirect'] = '/activate/ABCD1234';
 
-    $this->user->method('verify')->willReturn(true);
+    $this->user->method('verify')->willReturn(1);
     $this->user->method('load')->willReturn(['id' => 1, 'email' => 'test@example.com']);
 
     $User = $this->user;
@@ -127,7 +127,7 @@ test('login.php unsets invalid login_redirect not starting with slash', function
     $_POST = ['email' => 'test@example.com', 'password' => 'correctpassword'];
     $_SESSION['login_redirect'] = 'https://malicious.com';
 
-    $this->user->method('verify')->willReturn(true);
+    $this->user->method('verify')->willReturn(1);
     $this->user->method('load')->willReturn(['id' => 1, 'email' => 'test@example.com']);
 
     $User = $this->user;

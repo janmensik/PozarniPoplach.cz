@@ -223,7 +223,7 @@ test('revokeAllLoginTokens deletes every token of the user', function () {
 // updateLastLogin
 // ----------------------------------------------------------------
 
-test('updateLastLogin executes INSERT INTO user_login', function () {
+test('updateLastLogin executes INSERT IGNORE INTO user_login', function () {
     // Set a minimal user state so user['id'] exists
     $ref = new ReflectionProperty(User::class, 'user');
     $ref->setValue($this->user, ['id' => 10, 'page_schema' => null]);
@@ -231,7 +231,7 @@ test('updateLastLogin executes INSERT INTO user_login', function () {
     $this->db->expects($this->once())
         ->method('query')
         ->with($this->callback(function ($sql) {
-            return str_contains($sql, 'INSERT INTO user_login')
+            return str_contains($sql, 'INSERT IGNORE INTO user_login') // second login in the same second must not crash
                 && str_contains($sql, 'INET_ATON');
         }));
 
@@ -506,4 +506,28 @@ test('getWithLastLogin adds the last-login join only for that query', function (
 
     expect($user->calls[0][2])->toContain('temp1.last_login')->toContain('LEFT JOIN (SELECT UNIX_TIMESTAMP(MAX(upr.date))');
     expect((new ReflectionProperty(User::class, 'sql_base'))->getValue($user))->toBe($before);
+});
+
+// ----------------------------------------------------------------
+// verify (regression: it used to return true instead of the id, so
+// every login became user #1)
+// ----------------------------------------------------------------
+
+require_once __DIR__ . '/../../lib/functions/function.getip.php';
+
+test('verify returns the id of the user who logged in', function () {
+    $user = new UserSpy($this->db, $this->enforcer);
+    $user->getResult = [['id' => 42, 'status' => 'unit', 'password' => password_hash('secret-1', PASSWORD_DEFAULT), 'page_schema' => null]];
+
+    expect($user->verify('unit@example.test', 'secret-1'))->toBe(42);
+    expect($user->getUser('id'))->toBe(42);
+});
+
+test('verify returns false for a wrong password and null for an unknown email', function () {
+    $user = new UserSpy($this->db, $this->enforcer);
+    $user->getResult = [['id' => 42, 'status' => 'unit', 'password' => password_hash('secret-1', PASSWORD_DEFAULT), 'page_schema' => null]];
+    expect($user->verify('unit@example.test', 'wrong'))->toBeFalse();
+
+    $user->getResult = null;
+    expect($user->verify('nobody@example.test', 'secret-1'))->toBeNull();
 });

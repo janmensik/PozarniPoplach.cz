@@ -9,7 +9,7 @@ class EventType extends Modul
 {
     protected ?string $sql_base = 'SELECT SQL_CALC_FOUND_ROWS et.id, et.name, et.icon, et.level, et.parent_id, etp.name as parent_name, etp.icon as parent_icon FROM event_type et LEFT JOIN event_type etp ON et.parent_id = etp.id GROUP BY et.id'; # zaklad SQL dotazu
     protected ?string $sql_update = 'UPDATE event_type et'; # zaklad SQL dotazu - UPDATE
-    protected ?string $sql_insert = 'INSERT INTO event_type et'; # zaklad SQL dotazu - INSERT
+    protected ?string $sql_insert = 'INSERT INTO event_type'; # zaklad SQL dotazu - INSERT
     protected ?string $sql_table = 'et';
     protected int|string $order = 2;
 
