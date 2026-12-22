@@ -66,3 +66,17 @@ test('sendTemplate posts templateId and params without subject or content', func
     expect($payload['params'])->toBe(['DEVICE_NAME' => 'Garáž']);
     expect($payload)->not->toHaveKeys(['subject', 'htmlContent']);
 });
+
+test('sendTemplate leaves out empty params and still validates recipients', function () {
+    $payload = null;
+    $mailer = new Mailer('key', 'robot@example.com', 'Robot', function ($url, $headers, $body) use (&$payload) {
+        $payload = json_decode($body, true);
+        return ['status' => 201, 'body' => '{}'];
+    });
+
+    expect($mailer->sendTemplate([['email' => 'a@example.com']], 4))->toBeTrue();
+    expect($payload)->not->toHaveKey('params');
+
+    expect($mailer->sendTemplate([['email' => 'bad']], 4))->toBeFalse();
+    expect($mailer->lastError)->toBe('No valid recipient.');
+});

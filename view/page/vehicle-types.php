@@ -55,7 +55,7 @@ if (isset($_GET['order'])) {
 }
 
 # access to create new?
-$Smarty->assign('create_new', $User->hasPermission('vehicle_types', 'create'));
+$Smarty->assign('create_new', $User->hasPermission('vehicle-types', 'create'));
 
 # zpracovani pagination
 $Smarty->assign(

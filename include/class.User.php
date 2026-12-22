@@ -287,7 +287,7 @@ class User extends Modul
             unset($this->user);
         }
 
-        return ($this->user);
+        return ($this->user ?? null);
     }
 
     # ...................................................................
@@ -347,7 +347,7 @@ class User extends Modul
     }
 
     # ...................................................................
-    public function getUser(?string $what = null): array|bool|null
+    public function getUser(?string $what = null): mixed
     {
         if (!isset($this->user)) {
             return ($what ? null : []);

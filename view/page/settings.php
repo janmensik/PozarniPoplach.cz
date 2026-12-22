@@ -132,7 +132,7 @@ if (!empty($_POST['reset']) && $data['id']) {
     }
 
     # 5. Model Validation
-    $errors = $User->validate($id);
+    $errors = $User->validate(intval($id) ?: null);
     if ($errors) {
         foreach ($errors as $key => $val) {
             $APPD->MESSAGES['error'][$key] = $val;

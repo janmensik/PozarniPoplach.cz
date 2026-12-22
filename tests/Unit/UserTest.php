@@ -381,3 +381,129 @@ test('getUnitsForUser returns empty array when query returns empty or null', fun
     expect($result)->toBe([]);
 });
 
+
+// ----------------------------------------------------------------
+// getUser / hasPermission (regression: getUser() used to coerce every
+// value to true, so Casbin saw role `true` and allowed everything)
+// ----------------------------------------------------------------
+
+function userWith(User $user, array $data): User
+{
+    (new ReflectionProperty(User::class, 'user'))->setValue($user, $data + ['page_schema' => ['global' => [], 'pages' => []]]);
+    return $user;
+}
+
+test('getUser returns the real values, not true', function () {
+    userWith($this->user, ['id' => 7, 'status' => 'manager', 'email' => 'm@example.com']);
+
+    expect($this->user->getUser('id'))->toBe(7);
+    expect($this->user->getUser('status'))->toBe('manager');
+    expect($this->user->getUser('email'))->toBe('m@example.com');
+    expect($this->user->getUser())->toMatchArray(['id' => 7, 'status' => 'manager']);
+});
+
+test('hasPermission follows the real ACL policy for each role', function (string $status, string $page, string $action, bool $allowed) {
+    $casbin = new Enforcer(__DIR__ . '/../../include/acl.model.conf', __DIR__ . '/../../include/acl.policy.csv');
+    $user = userWith(new User($this->db, $casbin), ['id' => 2, 'status' => $status]);
+
+    expect($user->hasPermission($page, $action))->toBe($allowed);
+})->with([
+    'admin can edit users' => ['admin', 'users', 'write', true],
+    'admin can see units' => ['admin', 'units', 'read', true],
+    'manager can activate kiosks' => ['manager', 'activate', 'write', true],
+    'manager cannot see units' => ['manager', 'units', 'read', false],
+    'manager cannot edit users' => ['manager', 'users', 'write', false],
+    'partner cannot see the dashboard' => ['partner', 'dashboard', 'read', false],
+    'driver cannot see dispatches' => ['driver', 'dispatches', 'read', false],
+    'disabled user can only read settings' => ['disabled', 'settings', 'write', false],
+]);
+
+// ----------------------------------------------------------------
+// setPageSchema (remembers list filters per user)
+// ----------------------------------------------------------------
+
+/** User whose get()/set() are recorded instead of hitting the database. */
+class UserSpy extends User
+{
+    public array $calls = [];
+    public mixed $getResult = null;
+
+    public function get($where = null, $order = null, $limit = null, $limit_from = null, $nocalcrows = false)
+    {
+        $this->calls[] = ['get', $where, $this->sql_base];
+        return $this->getResult;
+    }
+
+    public function set(array|false|null $set = null, array|int|null $ids = null, string|null $special = null): int|false
+    {
+        $this->calls[] = ['set', $set, $ids];
+        return is_int($ids) ? $ids : 1;
+    }
+}
+
+test('setPageSchema returns false without a page', function () {
+    expect($this->user->setPageSchema(null, ['order' => 2]))->toBeFalse();
+});
+
+test('setPageSchema stores page and global values and saves them once', function () {
+    $user = userWith(new UserSpy($this->db, $this->enforcer), ['id' => 4]);
+
+    $result = $user->setPageSchema('units', ['order' => '-3', 'items_per_page' => 50, 'unknown' => 'x']);
+
+    expect($result)->toBe(['order' => '-3', 'items_per_page' => 50, 'unknown' => 'x']);
+    expect($user->getPageSchema('units'))->toMatchArray(['order' => '-3', 'items_per_page' => 50]);
+    $sets = array_values(array_filter($user->calls, fn ($c) => $c[0] === 'set'));
+    expect($sets)->toHaveCount(1);
+    expect($sets[0][2])->toBe(4);
+    expect(stripslashes($sets[0][1]['page_schema']))->toContain('"units":{"order":"-3"}')->not->toContain('unknown');
+});
+
+test('setPageSchema fills in remembered values and does not save when nothing changed', function () {
+    $user = userWith(new UserSpy($this->db, $this->enforcer), [
+        'id' => 4,
+        'page_schema' => ['global' => ['items_per_page' => 50], 'pages' => ['units' => ['order' => '2'], 'users' => ['order' => '5']]],
+    ]);
+
+    expect($user->setPageSchema('units', []))->toBe(['order' => '2', 'items_per_page' => 50]);
+    expect($user->calls)->toBe([]);
+});
+
+// ----------------------------------------------------------------
+// load / getWithLastLogin
+// ----------------------------------------------------------------
+
+test('load reads the user and decodes a JSON page schema', function () {
+    $user = new UserSpy($this->db, $this->enforcer);
+    $user->getResult = [['id' => 9, 'status' => 'manager', 'page_schema' => '{"global":{"order":"1"},"pages":[]}']];
+
+    $loaded = $user->load(9);
+
+    expect($loaded['id'])->toBe(9);
+    expect($loaded['page_schema']['global'])->toBe(['order' => '1']);
+    expect($user->calls[0][1])->toBe(['u.id = "9"']);
+});
+
+test('load still reads the old serialized page schema', function () {
+    $user = new UserSpy($this->db, $this->enforcer);
+    $user->getResult = [['id' => 9, 'page_schema' => serialize(['global' => ['order' => '4'], 'pages' => []])]];
+
+    expect($user->load(9)['page_schema']['global'])->toBe(['order' => '4']);
+});
+
+test('load forgets the user when nothing is found', function () {
+    $user = userWith(new UserSpy($this->db, $this->enforcer), ['id' => 9]);
+    $user->getResult = null;
+
+    expect($user->load(9))->toBeNull();
+    expect($user->getUser('id'))->toBeNull();
+});
+
+test('getWithLastLogin adds the last-login join only for that query', function () {
+    $user = new UserSpy($this->db, $this->enforcer);
+    $before = (new ReflectionProperty(User::class, 'sql_base'))->getValue($user);
+
+    $user->getWithLastLogin(['u.id = 1']);
+
+    expect($user->calls[0][2])->toContain('temp1.last_login')->toContain('LEFT JOIN (SELECT UNIX_TIMESTAMP(MAX(upr.date))');
+    expect((new ReflectionProperty(User::class, 'sql_base'))->getValue($user))->toBe($before);
+});

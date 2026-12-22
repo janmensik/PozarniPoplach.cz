@@ -61,6 +61,7 @@ function smarty_function_agots($params, &$smarty) {
     $chunks = is_array($chunks_langs[$params['lang']]) ? $chunks_langs[$params['lang']] : $chunks_langs['en'];
 
     $today = time(); /* Current unix time  */
+    $since = 0;
 
     if ($params['period']) {
         $since = $params['period'];
